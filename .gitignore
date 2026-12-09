@@ -1,0 +1,10 @@
+# Reference material (Figma screenshots and reference screen) – not published
+reference/
+FarmaTrace_iteracion2/
+load-release.html
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
