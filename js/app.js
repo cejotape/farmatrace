@@ -115,7 +115,8 @@
   };
 
   const state = {
-    user: null,                 // { roleKey, name, role }
+    authed: false,              // badge scanned / PIN entered, person not chosen yet
+    user: null,                 // chosen person: { roleKey, name, role }
     online: navigator.onLine !== false,
 
     intake: { phase: 'scan', received: false },
@@ -263,15 +264,17 @@
   function viewSignedIn() {
     return {
       title: 'Signed in',
-      back: { href: '#/login' },
+      back: { href: '#/choose-role' },
       html:
         '<div class="page signed-in">' +
           '<div class="circle-icon">' + icon('check', 44, 3) + '</div>' +
-          '<h2 class="big-title">Signed in as ' + esc(state.user.name) + '</h2>' +
-          '<a class="btn-link" href="#/login">Not you?</a>' +
-          '<a class="btn btn-dark btn-xl btn-block" href="#/choose-role" id="continueBtn">Continue</a>' +
+          '<h2 class="big-title" id="signedInAs">Signed in as ' + esc(state.user.name) + '</h2>' +
+          '<p class="hint">' + esc(state.user.role) + '</p>' +
+          '<a class="btn-link" href="#/choose-role" id="notYou">Not you?</a>' +
+          '<a class="btn btn-dark btn-xl btn-block" href="#/home" id="continueBtn">Continue</a>' +
         '</div>',
-      focus: '#continueBtn'
+      focus: '#continueBtn',
+      announce: 'Signed in as ' + state.user.name + ', ' + state.user.role + '.'
     };
   }
 
@@ -287,7 +290,8 @@
     }).join('');
     return {
       title: 'Demo: choose role',
-      back: { href: '#/signed-in' },
+      back: { href: '#/login' },
+      noHome: true,                       // no home screen until a person is chosen
       html:
         '<div class="page">' +
           '<p>This step is only for the demo. Tap who you want to be.</p>' +
@@ -306,7 +310,7 @@
     ).join('');
     return {
       title: 'FarmaTrace Home',
-      back: { href: '#/choose-role' },
+      back: { href: '#/signed-in' },
       isHome: true,
       html:
         '<div class="page">' +
@@ -741,7 +745,8 @@
   const ROUTES = {
     'login':        { view: viewLogin, public: true },
     'signed-in':    { view: viewSignedIn },
-    'choose-role':  { view: viewChooseRole },
+    // Needs only a badge scan / PIN. Arriving here (Not you?, Back) un-chooses the person.
+    'choose-role':  { view: viewChooseRole, authOnly: true, enter: () => { state.user = null; } },
     'home':         { view: viewHome },
     'soon':         { view: viewSoon },
     'intake':       { view: viewIntake, role: 'technician' },
@@ -779,8 +784,12 @@
     let route = ROUTES[parsed.name];
 
     if (!route) { location.replace(state.user ? '#/home' : '#/login'); return; }
-    if (parsed.name === 'login' && state.user) state.user = null;   // visiting login signs out
-    if (!route.public && !state.user) { location.replace('#/login'); return; }
+    if (parsed.name === 'login' && (state.user || state.authed)) clearSession();   // visiting login signs out
+    if (route.authOnly) {
+      if (!state.authed) { location.replace('#/login'); return; }
+    } else if (!route.public && !state.user) {
+      location.replace(state.authed ? '#/choose-role' : '#/login'); return;
+    }
     if (route.role && route.role !== state.user.roleKey) { location.replace('#/home'); return; }
 
     const routeChanged = hash !== currentHash;
@@ -788,6 +797,7 @@
     const active = document.activeElement;
     const keepId = !routeChanged && active && active.id ? active.id : null;
 
+    // Run before the header is drawn, so header and colour line reflect the change
     if (routeChanged && route.enter) route.enter(prevHash);
 
     const view = route.view(parsed.params);
@@ -815,17 +825,20 @@
 
   function renderHeader(view) {
     const header = $('#appHeader');
-    if (view.noHeader || !state.user) { header.hidden = true; header.innerHTML = ''; return; }
+    if (view.noHeader || !state.authed) { header.hidden = true; header.innerHTML = ''; return; }
     header.hidden = false;
     const back = view.back || { href: '#/home' };
+    const who = state.user
+      ? '<span class="name">' + esc(state.user.name) + '</span><span class="role">' + esc(state.user.role) + '</span>'
+      : '<span class="name">No user selected</span><span class="role">Choose a role</span>';
     header.innerHTML =
       '<nav class="hdr-nav" aria-label="Screen navigation">' +
         '<div class="hdr-back"><a class="btn" href="' + back.href + '">' + icon('arrow-left', 22) + '<span>' + esc(back.label || 'Back') + '</span></a></div>' +
         '<div class="hdr-title"><h1 id="pageTitle" tabindex="-1">' + esc(view.title) + '</h1></div>' +
-        '<div class="hdr-home"><a class="btn" href="#/home"' + (view.isHome ? ' aria-current="page"' : '') + '>' + icon('home', 22) + '<span>Home</span></a></div>' +
+        (view.noHome ? '' : '<div class="hdr-home"><a class="btn" href="#/home"' + (view.isHome ? ' aria-current="page"' : '') + '>' + icon('home', 22) + '<span>Home</span></a></div>') +
       '</nav>' +
       '<div class="hdr-meta">' +
-        '<div class="hdr-user"><span class="name">' + esc(state.user.name) + '</span><span class="role">' + esc(state.user.role) + '</span></div>' +
+        '<div class="hdr-user">' + who + '</div>' +
         '<div class="hdr-conn">' + connHTML() + '</div>' +
         '<div class="hdr-signout"><button type="button" class="btn-link" data-action="signout" id="signOutBtn">Sign Out</button></div>' +
       '</div>';
@@ -881,10 +894,23 @@
   /* ------------------------------------------------------------------------
      Actions
      ------------------------------------------------------------------------ */
+  // Badge scan or PIN accepted: the person is chosen on the next screen
   function signIn() {
-    state.user = Object.assign({ roleKey: 'technician' }, PEOPLE.technician);
-    announce('Signed in as ' + state.user.name);
-    go('#/signed-in');
+    state.authed = true;
+    state.user = null;
+    announce('Badge accepted. Choose who you are.');
+    go('#/choose-role');
+  }
+
+  // Forget the current person and their in-progress screens.
+  // Hospital data (released loads, linked trays, requests) is shared and kept.
+  function clearSession() {
+    state.authed = false;
+    state.user = null;
+    state.intake = { phase: 'scan', received: false };
+    state.urgent.selected = null;
+    state.urgent.message = null;
+    state.urgent.room = 3;
   }
 
   function openCodeModal() {
@@ -977,19 +1003,20 @@
       case 'choose-role': {
         const key = el.dataset.role;
         state.user = Object.assign({ roleKey: key }, PEOPLE[key]);
-        announce('You are now ' + state.user.name + ', ' + state.user.role + '.');
-        go('#/home');
+        go('#/signed-in');
         break;
       }
 
       case 'signout':
-        $('#signOutText').innerHTML = 'You are signed in as <strong>' + esc(state.user.name) + ' (' + esc(state.user.role) + ')</strong>.';
+        $('#signOutText').innerHTML = state.user
+          ? 'You are signed in as <strong>' + esc(state.user.name) + ' (' + esc(state.user.role) + ')</strong>.'
+          : 'You have not chosen a role yet.';
         openModal('signOutModal', '[data-action="close-modal"]');
         break;
 
       case 'confirm-signout':
         closeModal();
-        state.user = null;
+        clearSession();
         announce('Signed out.');
         go('#/login');
         break;

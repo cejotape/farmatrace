@@ -33,8 +33,10 @@ The app also includes:
 2. **Log in** either way:
    - Press **Demo: simulate badge scan**, or
    - Type **any 4 digits** as the PIN and press **Sign In**.
-3. Press **Continue**, then **choose a role**: Technician, OR Nurse or Supervisor.
-4. On the Home screen, tap an option or press keys **1–6**.
+3. **Choose a role**: Technician (Lucía Moreno), OR Nurse (Javier Ortega) or Supervisor (Marta Gil).
+4. Check **"Signed in as …"** and press **Continue**. **Not you?** takes you back to the role screen.
+5. On the Home screen, tap an option or press keys **1–6**.
+6. To try another role, press **Sign Out** in the header and sign in again.
 
 | What | How |
 |---|---|

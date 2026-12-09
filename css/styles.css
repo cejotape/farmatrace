@@ -154,6 +154,7 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; }
 .btn-block { width: 100%; }
 
 .btn-link {
+  color: var(--text-primary);
   background: none;
   border: 0;
   min-height: 48px;
@@ -459,8 +460,7 @@ main {
   border-radius: var(--radius-lg);
 }
 .role-card:hover { background: var(--bg-subtle); }
-.role-card .tile-icon { margin-bottom: auto; }
-.role-card .r-role { font-size: 1.6rem; font-weight: 900; margin-top: 1.5rem; }
+.role-card .r-role { font-size: 1.6rem; font-weight: 900; margin-top: 3.5rem; }
 .role-card .r-name { font-size: 1.15rem; font-weight: 800; }
 .role-card .r-desc { color: var(--text-secondary); font-size: 0.95rem; }
 @media (max-width: 860px) {
